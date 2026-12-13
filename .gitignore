@@ -43,3 +43,18 @@ release-v1.0.0/
 *.db
 *.db-shm
 *.db-wal
+
+## Environment variables
+.env
+.env.*
+!.env.example
+
+## Python caches
+__pycache__/
+*.py[cod]
+
+## Additional keystores & private keys
+*.jks
+*.keystore
+*.pem
+*.key

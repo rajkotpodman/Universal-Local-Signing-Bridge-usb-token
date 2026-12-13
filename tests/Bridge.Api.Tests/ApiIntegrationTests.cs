@@ -158,6 +158,52 @@ public class ApiIntegrationTests : IClassFixture<WebApplicationFactory<Program>>
     }
 
     [Fact]
+    public async Task SignData_WithInvalidSessionToken_ReturnsUnauthorized()
+    {
+        var signReq = new SignRequest(
+            CertificateId: "dummy",
+            HashAlgorithm: "SHA-256",
+            Data: Convert.ToBase64String(Encoding.UTF8.GetBytes("Data"))
+        );
+
+        var reqMessage = new HttpRequestMessage(HttpMethod.Post, "/api/v1/sign")
+        {
+            Content = JsonContent.Create(signReq)
+        };
+        reqMessage.Headers.Add("X-Session-Token", "invalid-session-token-12345");
+        reqMessage.Headers.Add("Origin", "http://localhost:5173");
+
+        var response = await _client.SendAsync(reqMessage);
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+
+        var err = await response.Content.ReadFromJsonAsync<ApiErrorResponse>();
+        Assert.NotNull(err);
+        Assert.Equal(ErrorCodes.InvalidSession, err.Error.Code);
+    }
+
+    [Fact]
+    public async Task SignData_WithInvalidBase64Payload_ReturnsBadRequest()
+    {
+        var certsResponse = await _client.GetAsync("/api/v1/certificates");
+        var certs = await certsResponse.Content.ReadFromJsonAsync<List<Certificate>>();
+        Assert.NotNull(certs);
+        Assert.NotEmpty(certs);
+
+        var signReq = new SignRequest(
+            CertificateId: certs[0].Id,
+            HashAlgorithm: "SHA-256",
+            Data: "not-valid-base64!!!"
+        );
+
+        var response = await _client.PostAsJsonAsync("/api/v1/sign", signReq);
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+
+        var err = await response.Content.ReadFromJsonAsync<ApiErrorResponse>();
+        Assert.NotNull(err);
+        Assert.Equal(ErrorCodes.MalformedRequest, err.Error.Code);
+    }
+
+    [Fact]
     public async Task GetAuditLogs_ReturnsRecentLogs()
     {
         var response = await _client.GetAsync("/api/v1/audit?limit=10");

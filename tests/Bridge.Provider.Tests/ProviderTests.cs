@@ -91,4 +91,21 @@ public class ProviderTests
 
         Assert.Equal(ProviderStatus.UNAVAILABLE, info.Status);
     }
+
+    [Fact]
+    public async Task Pkcs11SigningProvider_WhenUnconfigured_FailsGracefully()
+    {
+        var config = new BridgeConfiguration { Pkcs11LibraryPath = @"C:\non_existent_folder_xyz\dummy_p11.dll" };
+        var p11 = new Pkcs11SigningProvider(config);
+
+        var certs = await p11.GetCertificatesAsync();
+        Assert.Empty(certs);
+
+        var canSign = await p11.CanSignAsync("any-cert-id");
+        Assert.False(canSign);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            p11.SignAsync("any-cert-id", "SHA-256", Encoding.UTF8.GetBytes("data"))
+        );
+    }
 }
